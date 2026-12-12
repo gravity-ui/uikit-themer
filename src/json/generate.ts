@@ -1,8 +1,10 @@
+import {isEqual} from 'lodash-es';
 import type {BorderSize} from '../borders/types.js';
+import {DEFAULT_THEME} from '../constants.js';
 import {createBorderRadiusCssVariable} from '../borders/utils.js';
 import type {AnyPrivateColorToken} from '../private-colors/types.js';
 import type {UtilityIllustrationColor} from '../libraries/illustrations/types.js';
-import type {ColorOptions, GenerateOptions, UtilityColor} from '../types.js';
+import type {ColorOptions, GenerateOptions, GravityTheme, UtilityColor} from '../types.js';
 import {
     TEXT_GROUP_PROPERTIES,
     TEXT_GROUPS,
@@ -52,12 +54,10 @@ const normalizeColorOptionsForExport = (options: ColorOptions): ColorOptions => 
     };
 };
 
-/**
- * Generates a JSON theme from a GravityTheme object.
- * @param options - The options for generating JSON
- * @returns JSON theme representation
- */
-export function generateJSON({theme, libraries}: GenerateOptions): JsonTheme {
+const generateFullJSON = (
+    theme: GravityTheme,
+    libraries: GenerateOptions['libraries'],
+): JsonTheme => {
     const result: JsonTheme = {};
 
     for (const [key, value] of Object.entries(theme.typography.fontFamilies)) {
@@ -151,4 +151,30 @@ export function generateJSON({theme, libraries}: GenerateOptions): JsonTheme {
     }
 
     return result;
+};
+
+/**
+ * Generates a JSON theme from a GravityTheme object.
+ *
+ * With `ignoreDefaultValues` the result contains only the variables that differ from
+ * DEFAULT_THEME. A themized variable is exported as a whole (both `light` and `dark`)
+ * when at least one of its variants differs, so the result is still a valid input for
+ * `parseJSON`, which fills the omitted variables from DEFAULT_THEME.
+ * @param options - The options for generating JSON
+ * @returns JSON theme representation
+ */
+export function generateJSON({theme, libraries, ignoreDefaultValues}: GenerateOptions): JsonTheme {
+    const result = generateFullJSON(theme, libraries);
+
+    if (!ignoreDefaultValues) {
+        return result;
+    }
+
+    const defaultResult = generateFullJSON(DEFAULT_THEME, libraries);
+
+    return Object.fromEntries(
+        Object.entries(result).filter(([cssVariable, value]) => {
+            return !isEqual(value, defaultResult[cssVariable]);
+        }),
+    );
 }

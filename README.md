@@ -61,6 +61,22 @@ const jsonTheme = generateJSON({
 });
 ```
 
+To export only the variables that differ from `DEFAULT_THEME`, pass `ignoreDefaultValues`. It works for both generators; `parseJSON` and `parseCSS` fill the omitted variables from `DEFAULT_THEME`, so the compact output can be imported back.
+
+```typescript
+const compactCssTheme = generateCSS({
+  theme: themeWithCustomColors,
+  ignoreDefaultValues: true
+});
+
+// A themized variable is exported with both `light` and `dark` values
+// when at least one of them differs from the default theme
+const compactJsonTheme = generateJSON({
+  theme: themeWithCustomColors,
+  ignoreDefaultValues: true
+});
+```
+
 ### Parsing Existing Theme
 
 ```typescript
