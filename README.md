@@ -308,6 +308,8 @@ console.log(BORDER_SIZES); // ['xs', 's', 'm', 'l', 'xl']
 import {
   generateJSON,
   parseJSON,
+  validateJSON,
+  createJsonThemeSchema,
   isValueWithReference,
   isThemizedValueWithReference
 } from '@gravity-ui/uikit-themer';
@@ -327,6 +329,55 @@ const hasThemizedRef = isThemizedValueWithReference(value);
 - `JsonTheme` - JSON representation of theme
 - `ThemizedValueWithReference` - value with themized reference
 - `ValueWithReference` - value with reference
+
+#### Validating JSON Themes
+
+`parseJSON` skips the variables it does not know and only logs them. To check a theme that comes from outside (a file, a pull request, user input) before parsing, use `validateJSON`:
+
+```typescript
+import { validateJSON, parseJSON } from '@gravity-ui/uikit-themer';
+
+const {valid, errors} = validateJSON(JSON.parse(text));
+
+if (valid) {
+  const theme = parseJSON(JSON.parse(text));
+} else {
+  // [{code: 'unknown-variable', variable: '--g-color-text-primry', message: '...'}]
+  console.log(errors);
+}
+```
+
+`validateJSON` checks that:
+
+- the theme has only the variables of the JSON theme format (`unknown-variable`);
+- every entry has the shape of its variable: `{light, dark}` for colors, `{value}` for the rest (`invalid-entry`);
+- color values are colors (`invalid-color`);
+- `ref` points to a variable of a suitable kind (`invalid-reference`) that exists in the theme or in `DEFAULT_THEME` (`missing-reference`), and references do not form cycles (`circular-reference`).
+
+A compact theme exported with `ignoreDefaultValues` is valid: omitted variables are taken from `DEFAULT_THEME`, the same way `parseJSON` does it.
+
+The structural part of these rules is also available as a JSON Schema (draft-07). The schema is generated from the constants of the library, so it always lists the variables of the installed version:
+
+```typescript
+import { createJsonThemeSchema } from '@gravity-ui/uikit-themer';
+
+const schema = createJsonThemeSchema();
+```
+
+The same schema is published as a file, `@gravity-ui/uikit-themer/dist/theme.schema.json`, for editors and for validators in other languages. For example, in VS Code:
+
+```json
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["*.theme.json"],
+      "url": "./node_modules/@gravity-ui/uikit-themer/dist/theme.schema.json"
+    }
+  ]
+}
+```
+
+A schema cannot follow references between variables, so it does not replace `validateJSON`.
 
 ### Core Types
 

@@ -10,6 +10,14 @@ export {parseCSS} from './css/parse.js';
 
 export {generateJSON} from './json/generate.js';
 export {parseJSON} from './json/parse.js';
+export {validateJSON} from './json/validate.js';
+export type {
+    JsonThemeValidationError,
+    JsonThemeValidationErrorCode,
+    JsonThemeValidationResult,
+} from './json/validate.js';
+export {createJsonThemeSchema, getJsonThemeVariableKind} from './json/schema.js';
+export type {JsonThemeVariableKind} from './json/schema.js';
 export type {JsonTheme, ThemizedValueWithReference, ValueWithReference} from './json/types.js';
 export {isValueWithReference, isThemizedValueWithReference} from './json/types.js';
 
