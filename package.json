@@ -18,9 +18,10 @@
     "styles"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && npm run generate-constants && npm run generate-default-styles",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && npm run generate-constants && npm run generate-default-styles && npm run generate-json-schema",
     "generate-constants": "node scripts/build-constants.js",
     "generate-default-styles": "node scripts/build-default-styles.js",
+    "generate-json-schema": "node scripts/build-json-schema.js",
     "watch": "npm run build -- --watch",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -43,6 +44,7 @@
     "@types/lodash-es": "^4.17.12",
     "@typescript-eslint/eslint-plugin": "^8.22.0",
     "@typescript-eslint/parser": "^8.22.0",
+    "ajv": "^8.20.0",
     "eslint": "^9.15.0",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-import": "^2.31.0",
