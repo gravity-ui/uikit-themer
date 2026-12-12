@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/gravity-ui/uikit-themer/compare/v2.2.0...v2.3.0) (2026-12-12)
+
+
+### Features
+
+* add validateJSON and JSON Schema of the JSON theme format ([e280139](https://github.com/gravity-ui/uikit-themer/commit/e2801397c63e75a1f918810350be1fcf6bad3fd1))
+
 ## [2.2.0](https://github.com/gravity-ui/uikit-themer/compare/v2.1.0...v2.2.0) (2026-12-12)
 
 
