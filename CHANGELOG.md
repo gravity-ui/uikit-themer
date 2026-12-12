@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/gravity-ui/uikit-themer/compare/v2.1.0...v2.2.0) (2026-12-12)
+
+
+### Features
+
+* support ignoreDefaultValues in generateJSON ([29fc82f](https://github.com/gravity-ui/uikit-themer/commit/29fc82f86fc1ef6091ea3a0fb9d5f5d45d029225))
+
 ## [2.1.0](https://github.com/gravity-ui/uikit-themer/compare/v2.0.0...v2.1.0) (2026-10-22)
 
 
