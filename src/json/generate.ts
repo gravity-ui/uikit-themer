@@ -17,7 +17,10 @@ import {
     createTextCssVariable,
     generateCssFontFamily,
 } from '../typography/utils.js';
-import {createIllustrationColorCssVariable} from '../libraries/illustrations/utils.js';
+import {
+    createIllustrationColorCssVariable,
+    replaceReferencesInIllustrationColors,
+} from '../libraries/illustrations/utils.js';
 import {
     createPrivateColorCssVariable,
     createUtilityColorCssVariable,
@@ -25,6 +28,7 @@ import {
     isInternalUtilityColorReference,
     parseInternalPrivateColorReference,
     parseInternalUtilityColorReference,
+    replaceReferencesInUtilityColors,
 } from '../utils.js';
 import {isValueWithReference, type JsonTheme, type ThemizedValueWithReference} from './types.js';
 
@@ -121,7 +125,14 @@ const generateFullJSON = (
         }
     }
 
-    for (const [colorToken, value] of Object.entries(theme.utilityColors)) {
+    // A theme can keep an internal reference in `value` (`private.brand.550-solid`) without `ref`.
+    // The JSON format has only colors in `value`, so such references are resolved, as the parsers do.
+    const utilityColors = replaceReferencesInUtilityColors(
+        theme.utilityColors,
+        theme.privateColors,
+    );
+
+    for (const [colorToken, value] of Object.entries(utilityColors)) {
         const cssVariable = createUtilityColorCssVariable(colorToken as UtilityColor);
 
         result[cssVariable] = {
@@ -131,7 +142,13 @@ const generateFullJSON = (
     }
 
     if (theme.libraries?.illustrations && libraries?.includes('illustrations')) {
-        for (const [colorToken, value] of Object.entries(theme.libraries.illustrations)) {
+        const illustrationColors = replaceReferencesInIllustrationColors(
+            theme.libraries.illustrations,
+            theme.privateColors,
+            utilityColors,
+        );
+
+        for (const [colorToken, value] of Object.entries(illustrationColors)) {
             const cssVariable = createIllustrationColorCssVariable(
                 colorToken as UtilityIllustrationColor,
             );

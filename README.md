@@ -354,6 +354,8 @@ if (valid) {
 - color values are colors (`invalid-color`);
 - `ref` points to a variable of a suitable kind (`invalid-reference`) that exists in the theme or in `DEFAULT_THEME` (`missing-reference`), and references do not form cycles (`circular-reference`).
 
+`generateJSON` always exports a color in `value` and the variable it refers to in `ref`. A theme that keeps an internal reference in `value` of a utility or illustration color (`private.brand.550-solid`, `utility.base-brand`) is valid too: `parseJSON` resolves it, and `validateJSON` checks it as a reference.
+
 A compact theme exported with `ignoreDefaultValues` is valid: omitted variables are taken from `DEFAULT_THEME`, the same way `parseJSON` does it.
 
 The structural part of these rules is also available as a JSON Schema (draft-07). The schema is generated from the constants of the library, so it always lists the variables of the installed version:

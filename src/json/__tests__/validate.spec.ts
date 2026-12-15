@@ -180,6 +180,54 @@ describe('validateJSON', () => {
             ['circular-reference', '--g-color-text-dark-primary', 'light'],
         ]);
     });
+
+    describe('internal references in value', () => {
+        it('accepts references that parseJSON resolves', () => {
+            expect(
+                codes({
+                    '--g-color-base-brand': color('private.blue.550-solid'),
+                    '--g-color-base-selection': color('utility.base-brand'),
+                    '--gil-color-object-base': color('private.yellow.550-solid'),
+                }),
+            ).toEqual([]);
+        });
+
+        it('rejects a reference to a missing private color', () => {
+            expect(codes({'--g-color-base-brand': color('private.unknown.550-solid')})).toEqual([
+                'missing-reference',
+                'missing-reference',
+            ]);
+        });
+
+        it('rejects a malformed reference', () => {
+            expect(
+                codes({
+                    '--g-color-base-brand': color('private.brand.wrong'),
+                    '--g-color-base-selection': color('utility.wrong'),
+                }),
+            ).toEqual(['invalid-color', 'invalid-color', 'invalid-color', 'invalid-color']);
+        });
+
+        it('rejects a reference in a private color', () => {
+            expect(
+                codes({'--g-color-private-brand-550-solid': color('private.blue.550-solid')}),
+            ).toEqual(['invalid-color', 'invalid-color']);
+        });
+
+        it('finds a cycle', () => {
+            expect(
+                codes({
+                    '--g-color-base-brand': color('utility.base-selection'),
+                    '--g-color-base-selection': color('utility.base-brand'),
+                }),
+            ).toEqual([
+                'circular-reference',
+                'circular-reference',
+                'circular-reference',
+                'circular-reference',
+            ]);
+        });
+    });
 });
 
 describe('createJsonThemeSchema', () => {
