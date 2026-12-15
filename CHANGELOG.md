@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.1](https://github.com/gravity-ui/uikit-themer/compare/v2.3.0...v2.3.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **json:** resolve internal references in generateJSON and accept them in validateJSON ([34f0a73](https://github.com/gravity-ui/uikit-themer/commit/34f0a73b34d8727002dbf9912de1eb2b8e15d501))
+
 ## [2.3.0](https://github.com/gravity-ui/uikit-themer/compare/v2.2.0...v2.3.0) (2026-12-12)
 
 
