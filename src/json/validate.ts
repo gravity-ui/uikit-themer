@@ -1,6 +1,13 @@
 import chroma from 'chroma-js';
 import {DEFAULT_THEME} from '../constants.js';
 import type {Theme} from '../types.js';
+import {
+    createPrivateColorCssVariable,
+    createUtilityColorCssVariable,
+    parseInternalPrivateColorReference,
+    parseInternalUtilityColorReference,
+} from '../utils.js';
+import {THEME_PRIVATE_COLOR_VARIABLE_PREFIX} from '../variables.js';
 import {generateJSON} from './generate.js';
 import {
     getJsonThemeVariableKind,
@@ -65,6 +72,26 @@ const isValueEntry = (entry: unknown, withReference: boolean): entry is ValueWit
     });
 };
 
+/**
+ * Returns the variable an internal reference points to: `private.brand.550-solid` or
+ * `utility.base-brand`. `parseJSON` resolves such a reference in `value` of a utility or
+ * illustration color, so themes exported before `generateJSON` started to resolve them stay valid.
+ */
+const getInternalReferenceVariable = (value: string) => {
+    const privateColor = parseInternalPrivateColorReference(value);
+
+    if (privateColor) {
+        return createPrivateColorCssVariable(
+            privateColor.mainColorToken,
+            privateColor.privateColorCode,
+        );
+    }
+
+    const utilityColor = parseInternalUtilityColorReference(value);
+
+    return utilityColor ? createUtilityColorCssVariable(utilityColor) : undefined;
+};
+
 let defaultJsonTheme: JsonTheme | undefined;
 
 /** Variables that `parseJSON` takes from DEFAULT_THEME when the theme omits them. */
@@ -82,6 +109,9 @@ const getDefaultJsonTheme = () => {
  * Checks that the theme has only known variables, that every entry has the shape of its variable
  * (the same rules as in the JSON Schema from `createJsonThemeSchema`), that color values are colors
  * and that references point to existing variables and do not form cycles.
+ *
+ * A utility or illustration color may keep an internal reference (`private.brand.550-solid`,
+ * `utility.base-brand`) in `value`: `parseJSON` resolves it, so it is checked as a reference.
  *
  * A compact theme made with `ignoreDefaultValues` is valid: omitted variables and reference
  * targets are taken from DEFAULT_THEME, as `parseJSON` does.
@@ -140,10 +170,16 @@ export function validateJSON(input: unknown): JsonThemeValidationResult {
             const references: Partial<Record<Theme, string>> = {};
 
             for (const theme of THEMES) {
-                const {value, ref} = entry[theme] as ValueWithReference;
+                const {value, ref: explicitReference} = entry[theme] as ValueWithReference;
+                // parseJSON does not resolve internal references in private colors
+                const internalReference = variable.startsWith(THEME_PRIVATE_COLOR_VARIABLE_PREFIX)
+                    ? undefined
+                    : getInternalReferenceVariable(value);
+                // As in parseJSON, an internal reference in `value` wins over `ref`
+                const ref = internalReference ?? explicitReference;
 
                 // generateJSON exports a private color that exists in one theme only with an empty value in the other
-                if (value !== '' && !chroma.valid(value)) {
+                if (!internalReference && value !== '' && !chroma.valid(value)) {
                     errors.push({
                         code: 'invalid-color',
                         variable,

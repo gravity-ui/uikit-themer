@@ -13053,8 +13053,8 @@ exports[`generateJSON generate when set reference in utility colors 1`] = `
   },
   "--g-color-base-float-medium": {
     "dark": {
-      "ref": undefined,
-      "value": "utility.base-background",
+      "ref": "--g-color-base-background",
+      "value": "rgb(34,29,34)",
     },
     "light": {
       "ref": "--g-color-private-black-550-solid",
@@ -16499,8 +16499,8 @@ exports[`generateJSON generate when set reference in utility colors 1`] = `
       "value": "rgb(200 99 12)",
     },
     "light": {
-      "ref": undefined,
-      "value": "private.red.500-solid",
+      "ref": "--g-color-private-red-500-solid",
+      "value": "rgb(255 25 80)",
     },
   },
   "--g-color-text-link-visited": {

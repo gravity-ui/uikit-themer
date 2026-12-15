@@ -2,6 +2,7 @@ import {cloneDeep} from 'lodash-es';
 import {DEFAULT_THEME} from '../../constants.js';
 import {generateJSON} from '../generate.js';
 import {parseJSON} from '../parse.js';
+import {validateJSON} from '../validate.js';
 import {
     updateUtilityColor,
     updateBaseColor,
@@ -249,5 +250,38 @@ describe('generateJSON', () => {
                 generateJSON({theme: parseJSON(full), libraries: ['illustrations']}),
             );
         });
+    });
+
+    it('resolves internal references kept in value', () => {
+        let theme = updateUtilityColor({
+            theme: DEFAULT_THEME,
+            colorToken: 'text-link-hover',
+            themeVariant: 'light',
+            value: createInternalPrivateColorReference('red', '500-solid'),
+        });
+        theme = updateUtilityColor({
+            theme,
+            colorToken: 'base-float-medium',
+            themeVariant: 'dark',
+            value: createInternalUtilityColorReference('base-background'),
+        });
+
+        const result = generateJSON({theme, ignoreDefaultValues: true});
+
+        expect(result['--g-color-text-link-hover']).toEqual({
+            light: {
+                value: DEFAULT_THEME.privateColors.red?.light['500-solid']?.value,
+                ref: '--g-color-private-red-500-solid',
+            },
+            dark: generateJSON({theme: DEFAULT_THEME})['--g-color-text-link-hover']?.dark,
+        });
+        expect(result['--g-color-base-float-medium']).toMatchObject({
+            dark: {
+                value: DEFAULT_THEME.utilityColors['base-background'].dark.value,
+                ref: '--g-color-base-background',
+            },
+        });
+        expect(validateJSON(result)).toEqual({valid: true, errors: []});
+        expect(generateJSON({theme: parseJSON(result), ignoreDefaultValues: true})).toEqual(result);
     });
 });
