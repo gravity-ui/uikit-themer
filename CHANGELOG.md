@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.2](https://github.com/gravity-ui/uikit-themer/compare/v2.3.1...v2.3.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* revert trusted publishing configuration ([b95d8a9](https://github.com/gravity-ui/uikit-themer/commit/b95d8a94a7f6b2d24d29675607837552b56fd60d))
+
 ## [2.3.1](https://github.com/gravity-ui/uikit-themer/compare/v2.3.0...v2.3.1) (2026-12-15)
 
 
