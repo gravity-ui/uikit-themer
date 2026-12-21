@@ -6,12 +6,11 @@ import {
     BASE_PRIVATE_VARIABLES,
     BASE_PRIVATE_SOLID_VARIABLES,
 } from './constants.js';
+import type {ThemeVariant} from '../types.js';
 import type {AnyPrivateColorToken} from './types.js';
 
-type Theme = 'light' | 'dark';
-
 type GeneratePrivateColorsArgs = {
-    theme: Theme;
+    theme: ThemeVariant;
     colorToken: string;
     colorValue: string;
     lightBg: string;
@@ -21,7 +20,7 @@ type GeneratePrivateColorsArgs = {
 /**
  * Generates private color variations for a given color.
  * @param options - Configuration options for generating private colors
- * @param options.theme - The theme variant ('light' or 'dark')
+ * @param options.theme - The theme variant ('light', 'dark', 'light-hc', or 'dark-hc')
  * @param options.colorToken - The color token name
  * @param options.colorValue - The base color value
  * @param options.lightBg - Light theme background color
@@ -35,6 +34,7 @@ export const generatePrivateColors = ({
     lightBg,
     darkBg,
 }: GeneratePrivateColorsArgs) => {
+    const baseTheme = theme === 'dark' || theme === 'dark-hc' ? 'dark' : 'light';
     const privateColors: Partial<Record<AnyPrivateColorToken, string>> = {};
 
     if (!chroma.valid(colorValue)) {
@@ -44,13 +44,13 @@ export const generatePrivateColors = ({
     let colorsMapInternal = COLORS_MAP;
 
     if (colorToken === 'white' || colorToken === 'black') {
-        colorsMapInternal = THEME_PRESET[theme][colorToken].colorsMap;
+        colorsMapInternal = THEME_PRESET[baseTheme][colorToken].colorsMap;
     }
 
     const pallete = Object.entries(colorsMapInternal).reduce<Record<string, [string, string]>>(
         (res, [key, {a, c}]) => {
-            const light = theme === 'dark' ? darkBg : lightBg;
-            const dark = theme === 'dark' ? lightBg : darkBg;
+            const light = baseTheme === 'dark' ? darkBg : lightBg;
+            const dark = baseTheme === 'dark' ? lightBg : darkBg;
 
             const solidColor = chroma.mix(colorValue, c > 0 ? dark : light, 1 - a, 'rgb').css();
 
@@ -66,8 +66,8 @@ export const generatePrivateColors = ({
     let privateVariablesInternal = BASE_PRIVATE_VARIABLES;
 
     if (colorToken === 'white' || colorToken === 'black') {
-        privateSolidVariablesInternal = THEME_PRESET[theme][colorToken].privateSolidVariables;
-        privateVariablesInternal = THEME_PRESET[theme][colorToken].privateVariables;
+        privateSolidVariablesInternal = THEME_PRESET[baseTheme][colorToken].privateSolidVariables;
+        privateVariablesInternal = THEME_PRESET[baseTheme][colorToken].privateVariables;
     }
 
     if (colorToken === 'white' || colorToken === 'black') {
@@ -85,7 +85,7 @@ export const generatePrivateColors = ({
     // Set 50-500 Colors
     privateVariablesInternal.forEach((varName) => {
         if (varName === 'opaque-150') {
-            if (theme === 'dark' && colorToken === 'white') {
+            if (baseTheme === 'dark' && colorToken === 'white') {
                 const updatedColor = chroma(pallete[150]![0]).alpha(0.95).css();
                 privateColors['opaque-150'] = chroma(updatedColor).css();
             }

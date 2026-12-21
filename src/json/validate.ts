@@ -1,6 +1,6 @@
 import chroma from 'chroma-js';
 import {DEFAULT_THEME} from '../constants.js';
-import type {Theme} from '../types.js';
+import {THEME_VARIANTS, type ThemeVariant} from '../types.js';
 import {
     createPrivateColorCssVariable,
     createUtilityColorCssVariable,
@@ -37,7 +37,7 @@ export type JsonThemeValidationError = {
     /** CSS variable the error belongs to */
     variable?: string;
     /** Theme variant of a color variable the error belongs to */
-    theme?: Theme;
+    theme?: ThemeVariant;
     message: string;
 };
 
@@ -46,7 +46,20 @@ export type JsonThemeValidationResult = {
     errors: JsonThemeValidationError[];
 };
 
-const THEMES = ['light', 'dark'] as const;
+const isThemeVariant = (key: string): key is ThemeVariant => {
+    return (THEME_VARIANTS as readonly string[]).includes(key);
+};
+
+const isValidColorEntryMap = (entry: Record<string, unknown>) => {
+    return (
+        Object.keys(entry).every(isThemeVariant) &&
+        THEME_VARIANTS.every((theme) =>
+            theme === 'light' || theme === 'dark'
+                ? isValueEntry(entry[theme], true)
+                : entry[theme] === undefined || isValueEntry(entry[theme], true),
+        )
+    );
+};
 
 const hasOwn = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
 
@@ -135,7 +148,7 @@ export function validateJSON(input: unknown): JsonThemeValidationResult {
 
     const errors: JsonThemeValidationError[] = [];
     /** References of well-formed color entries: variable -> theme -> target. */
-    const colorReferences = new Map<string, Partial<Record<Theme, string>>>();
+    const colorReferences = new Map<string, Partial<Record<ThemeVariant, string>>>();
     const defaults = getDefaultJsonTheme();
     const hasVariable = (variable: string) => {
         return hasOwn(input, variable) || hasOwn(defaults, variable);
@@ -154,23 +167,25 @@ export function validateJSON(input: unknown): JsonThemeValidationResult {
         }
 
         if (kind === 'color') {
-            if (
-                !isRecord(entry) ||
-                Object.keys(entry).some((key) => key !== 'light' && key !== 'dark') ||
-                !THEMES.every((theme) => isValueEntry(entry[theme], true))
-            ) {
+            if (!isRecord(entry) || !isValidColorEntryMap(entry)) {
                 errors.push({
                     code: 'invalid-entry',
                     variable,
-                    message: `${variable} must be {light: {value, ref?}, dark: {value, ref?}}`,
+                    message: `${variable} must be {light: {value, ref?}, dark: {value, ref?}, light-hc?: {value, ref?}, dark-hc?: {value, ref?}}`,
                 });
                 continue;
             }
 
-            const references: Partial<Record<Theme, string>> = {};
+            const references: Partial<Record<ThemeVariant, string>> = {};
 
-            for (const theme of THEMES) {
-                const {value, ref: explicitReference} = entry[theme] as ValueWithReference;
+            for (const theme of THEME_VARIANTS) {
+                const valueEntry = entry[theme] as ValueWithReference | undefined;
+
+                if (!valueEntry) {
+                    continue;
+                }
+
+                const {value, ref: explicitReference} = valueEntry;
                 // parseJSON does not resolve internal references in private colors
                 const internalReference = variable.startsWith(THEME_PRIVATE_COLOR_VARIABLE_PREFIX)
                     ? undefined
@@ -246,7 +261,7 @@ export function validateJSON(input: unknown): JsonThemeValidationResult {
         }
     }
 
-    const getReference = (variable: string, theme: Theme) => {
+    const getReference = (variable: string, theme: ThemeVariant) => {
         const references = colorReferences.get(variable);
 
         if (references) {
@@ -260,11 +275,11 @@ export function validateJSON(input: unknown): JsonThemeValidationResult {
 
         const entry = defaults[variable];
 
-        return entry && 'light' in entry ? entry[theme].ref : undefined;
+        return entry && 'light' in entry ? entry[theme]?.ref : undefined;
     };
 
     for (const variable of colorReferences.keys()) {
-        for (const theme of THEMES) {
+        for (const theme of THEME_VARIANTS) {
             const visited = new Set([variable]);
             let current = getReference(variable, theme);
 

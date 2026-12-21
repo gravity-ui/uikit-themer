@@ -7,7 +7,8 @@ import {
     type GravityTheme,
     type PrivateColorOptions,
     type PrivateColors,
-    type Theme,
+    type Themized,
+    type ThemeVariant,
     type UtilityColor,
     type UtilityColors,
 } from './types.js';
@@ -299,6 +300,10 @@ export const replaceReferencesInUtilityColors = (
     // First, process all private color references
     for (const [colorToken, colorValues] of Object.entries(result)) {
         for (const [theme, colorValue] of Object.entries(colorValues)) {
+            if (!colorValue) {
+                continue;
+            }
+            const variant = theme as ThemeVariant;
             if (isInternalPrivateColorReference(colorValue.value)) {
                 let newValue = '';
                 let ref: string | undefined;
@@ -308,12 +313,11 @@ export const replaceReferencesInUtilityColors = (
                 if (parseResult) {
                     const {mainColorToken, privateColorCode} = parseResult;
                     newValue =
-                        privateColors[mainColorToken]?.[theme as Theme][privateColorCode]?.value ||
-                        '';
+                        privateColors[mainColorToken]?.[variant]?.[privateColorCode]?.value || '';
                     ref = colorValue.value;
                 }
 
-                result[colorToken as UtilityColor][theme as Theme] = {
+                result[colorToken as UtilityColor][variant] = {
                     value: newValue,
                     ref,
                 };
@@ -324,6 +328,10 @@ export const replaceReferencesInUtilityColors = (
     // Now process all utility color references
     for (const [colorToken, colorValues] of Object.entries(result)) {
         for (const [theme, colorValue] of Object.entries(colorValues)) {
+            if (!colorValue) {
+                continue;
+            }
+            const variant = theme as ThemeVariant;
             if (isInternalUtilityColorReference(colorValue.value)) {
                 let newValue = '';
                 let ref: string | undefined;
@@ -331,7 +339,7 @@ export const replaceReferencesInUtilityColors = (
                 const refUtilityColor = parseInternalUtilityColorReference(colorValue.value);
 
                 if (refUtilityColor) {
-                    newValue = result[refUtilityColor][theme as Theme].value;
+                    newValue = result[refUtilityColor]?.[variant]?.value || '';
 
                     if (
                         isInternalPrivateColorReference(newValue) ||
@@ -345,7 +353,7 @@ export const replaceReferencesInUtilityColors = (
                     ref = colorValue.value;
                 }
 
-                result[colorToken as UtilityColor][theme as Theme] = {
+                result[colorToken as UtilityColor][variant] = {
                     value: newValue,
                     ref,
                 };
@@ -369,17 +377,26 @@ export const restoreBaseColorsFromPrivateColors = (
     const baseColors: BaseColors = cloneDeep(initialBaseColors);
 
     for (const [colorToken, values] of Object.entries(privateColors)) {
-        for (const theme of ['light', 'dark'] as const) {
+        if (!baseColors[colorToken]) {
+            baseColors[colorToken] = {
+                light: {value: ''},
+                dark: {value: ''},
+            };
+        }
+
+        for (const theme of ['light', 'dark', 'light-hc', 'dark-hc'] as const) {
+            const variantValues = values[theme];
+            if (!variantValues && (theme === 'light-hc' || theme === 'dark-hc')) {
+                continue;
+            }
+
             const baseColorOptions =
                 colorToken === 'white' || colorToken === 'black'
-                    ? values[theme]['1000-solid']
-                    : values[theme]['550-solid'];
+                    ? variantValues?.['1000-solid']
+                    : variantValues?.['550-solid'];
 
-            if (!baseColors[colorToken]) {
-                baseColors[colorToken] = {
-                    light: {value: ''},
-                    dark: {value: ''},
-                };
+            if ((theme === 'light-hc' || theme === 'dark-hc') && !baseColorOptions?.value) {
+                continue;
             }
 
             baseColors[colorToken][theme] = {
@@ -414,15 +431,18 @@ export const generatePrivateColorsForBaseColors = (
         }
 
         for (const [theme, colorValue] of Object.entries(colorValues)) {
+            if (!colorValue) {
+                continue;
+            }
             const generatedColors = generatePrivateColors({
-                theme: theme as Theme,
+                theme: theme as ThemeVariant,
                 colorToken,
                 colorValue: colorValue.value,
                 lightBg: lightBackgroundColor,
                 darkBg: darkBackgroundColor,
             });
 
-            privateColors[colorToken][theme as Theme] = Object.entries(
+            privateColors[colorToken][theme as ThemeVariant] = Object.entries(
                 generatedColors,
             ).reduce<PrivateColorOptions>(
                 (acc, [privateColorToken, value]) => ({
@@ -444,13 +464,31 @@ type UpdateBaseColorOptions = {
     colorToken: string;
 } & (
     | {
-          themeVariant: Theme;
+          themeVariant: ThemeVariant;
           value: string;
       }
     | {
-          value: Record<Theme, string>;
+          value: Themized<string>;
       }
 );
+
+const getBackgroundColorsForVariant = (theme: GravityTheme, themeVariant: ThemeVariant) => {
+    const bg = theme.utilityColors['base-background'];
+    return {
+        lightBg:
+            themeVariant === 'light-hc' ? bg['light-hc']?.value || bg.light.value : bg.light.value,
+        darkBg: themeVariant === 'dark-hc' ? bg['dark-hc']?.value || bg.dark.value : bg.dark.value,
+    };
+};
+
+const toPrivateColorOptions = (privateColors: Partial<Record<AnyPrivateColorToken, string>>) =>
+    Object.entries(privateColors).reduce<PrivateColorOptions>(
+        (acc, [privateColorToken, value]) => ({
+            ...acc,
+            [privateColorToken as AnyPrivateColorToken]: {value},
+        }),
+        {},
+    );
 
 /**
  * Updates a base color in the theme with regeneration of private colors.
@@ -489,19 +527,6 @@ export const updateBaseColor = (params: UpdateBaseColorOptions): GravityTheme =>
         };
     }
 
-    if ('themeVariant' in params) {
-        const {themeVariant, value} = params;
-        newTheme.baseColors[colorToken][themeVariant] = {
-            value,
-        };
-    } else {
-        const {value} = params;
-        newTheme.baseColors[colorToken] = {
-            light: {value: value.light},
-            dark: {value: value.dark},
-        };
-    }
-
     if (!newTheme.privateColors[colorToken]) {
         newTheme.privateColors[colorToken] = {
             light: {},
@@ -511,59 +536,38 @@ export const updateBaseColor = (params: UpdateBaseColorOptions): GravityTheme =>
 
     if ('themeVariant' in params) {
         const {themeVariant, value} = params;
-
+        newTheme.baseColors[colorToken][themeVariant] = {value};
         const privateColors = generatePrivateColors({
             theme: themeVariant,
             colorToken,
             colorValue: value,
-            lightBg: newTheme.utilityColors['base-background'].light.value,
-            darkBg: newTheme.utilityColors['base-background'].dark.value,
+            ...getBackgroundColorsForVariant(newTheme, themeVariant),
         });
-
-        newTheme.privateColors[colorToken][themeVariant] = Object.entries(
-            privateColors,
-        ).reduce<PrivateColorOptions>(
-            (acc, [privateColorToken, value]) => ({
-                ...acc,
-                [privateColorToken as AnyPrivateColorToken]: {
-                    value,
-                },
-            }),
-            {},
-        );
+        newTheme.privateColors[colorToken][themeVariant] = toPrivateColorOptions(privateColors);
     } else {
         const {value} = params;
-
-        const {light: lightPrivateColors, dark: darkPrivateColors} = (
-            ['light', 'dark'] as const
-        ).reduce<Record<Theme, PrivateColorOptions>>(
-            (acc, theme) => {
-                const privateColors = generatePrivateColors({
-                    theme,
-                    colorToken,
-                    colorValue: value[theme],
-                    lightBg: newTheme.utilityColors['base-background'].light.value,
-                    darkBg: newTheme.utilityColors['base-background'].dark.value,
-                });
-
-                return {
-                    ...acc,
-                    [theme]: Object.entries(privateColors).reduce<PrivateColorOptions>(
-                        (acc, [privateColorToken, value]) => ({
-                            ...acc,
-                            [privateColorToken as AnyPrivateColorToken]: {value},
-                        }),
-                        {},
-                    ),
-                };
-            },
-            {light: {}, dark: {}},
-        );
-
-        newTheme.privateColors[colorToken] = {
-            light: lightPrivateColors,
-            dark: darkPrivateColors,
+        newTheme.baseColors[colorToken] = {
+            light: {value: value.light},
+            dark: {value: value.dark},
         };
+        const updatedPrivateColors: PrivateColors[string] = {light: {}, dark: {}};
+
+        for (const [variantKey, variantValue] of Object.entries(value)) {
+            if (variantValue === undefined) {
+                continue;
+            }
+            const variant = variantKey as ThemeVariant;
+            newTheme.baseColors[colorToken][variant] = {value: variantValue};
+            const privateColors = generatePrivateColors({
+                theme: variant,
+                colorToken,
+                colorValue: variantValue,
+                ...getBackgroundColorsForVariant(newTheme, variant),
+            });
+            updatedPrivateColors[variant] = toPrivateColorOptions(privateColors);
+        }
+
+        newTheme.privateColors[colorToken] = updatedPrivateColors;
     }
 
     return newTheme;
@@ -591,7 +595,7 @@ export const removeBaseColor = (theme: GravityTheme, colorToken: string): Gravit
 
 type UpdateUtilityColorOptions = {
     theme: GravityTheme;
-    themeVariant: Theme;
+    themeVariant: ThemeVariant;
     colorToken: UtilityColor;
     value: string;
     ref?: string;
@@ -615,25 +619,20 @@ export const updateUtilityColor = (params: UpdateUtilityColorOptions): GravityTh
     newTheme.utilityColors[colorToken][themeVariant] = {value, ref};
 
     if (colorToken === 'base-background') {
-        Object.entries(newTheme.baseColors).forEach(([colorToken, colorValues]) => {
-            Object.entries(colorValues).forEach(([theme, colorValue]) => {
+        Object.entries(newTheme.baseColors).forEach(([baseToken, colorValues]) => {
+            Object.entries(colorValues).forEach(([variantKey, colorValue]) => {
+                if (!colorValue?.value) {
+                    return;
+                }
+                const variant = variantKey as ThemeVariant;
                 const privateColors = generatePrivateColors({
-                    theme: theme as Theme,
-                    colorToken,
+                    theme: variant,
+                    colorToken: baseToken,
                     colorValue: colorValue.value,
-                    lightBg: newTheme.utilityColors['base-background'].light.value,
-                    darkBg: newTheme.utilityColors['base-background'].dark.value,
+                    ...getBackgroundColorsForVariant(newTheme, variant),
                 });
 
-                newTheme.privateColors[colorToken]![theme as Theme] = Object.entries(
-                    privateColors,
-                ).reduce<PrivateColorOptions>(
-                    (acc, [privateColorToken, value]) => ({
-                        ...acc,
-                        [privateColorToken as AnyPrivateColorToken]: {value},
-                    }),
-                    {},
-                );
+                newTheme.privateColors[baseToken]![variant] = toPrivateColorOptions(privateColors);
             });
         });
     }

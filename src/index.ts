@@ -98,15 +98,19 @@ export {isBorderRadiusCssVariable, createBorderRadiusCssVariable} from './border
 
 export {DEFAULT_THEME} from './constants.js';
 
+export {THEME_VARIANTS} from './types.js';
 export type {
     GravityTheme,
     PrivateColorOptions,
     PrivateColors,
     BaseColors,
     UtilityColor,
+    Themized,
     ThemizedColorOptions,
     ColorOptions,
     Theme,
+    HighContrastTheme,
+    ThemeVariant,
 } from './types.js';
 
 export type {GravityLibrary, GravityThemeLibraryColors} from './libraries/types.js';

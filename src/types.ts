@@ -4,6 +4,12 @@ import type {TypographyOptions} from './typography/types.js';
 import type {GravityLibrary, GravityThemeLibraryColors} from './libraries/types.js';
 
 export type Theme = 'light' | 'dark';
+export type HighContrastTheme = 'light-hc' | 'dark-hc';
+export type ThemeVariant = Theme | HighContrastTheme;
+
+export const THEME_VARIANTS: readonly ThemeVariant[] = ['light', 'dark', 'light-hc', 'dark-hc'];
+
+export type Themized<T> = Record<Theme, T> & Partial<Record<HighContrastTheme, T>>;
 
 export type ColorOptions = {
     /* Pure color value without reference to other variable */
@@ -12,7 +18,7 @@ export type ColorOptions = {
     ref?: string;
 };
 
-export type ThemizedColorOptions = Record<Theme, ColorOptions>;
+export type ThemizedColorOptions = Themized<ColorOptions>;
 
 /**
  * Checks if an object is a valid ColorOptions.
@@ -29,13 +35,21 @@ export const isColorOptions = (obj: unknown): obj is ColorOptions => {
  * @returns True if the object is a valid ThemizedColorOptions
  */
 export const isThemizedColorOptions = (obj: unknown): obj is ThemizedColorOptions => {
+    if (
+        typeof obj !== 'object' ||
+        obj === null ||
+        !('light' in obj) ||
+        !isColorOptions(obj.light) ||
+        !('dark' in obj) ||
+        !isColorOptions(obj.dark)
+    ) {
+        return false;
+    }
+
+    const record = obj as Record<string, unknown>;
     return (
-        typeof obj === 'object' &&
-        obj !== null &&
-        'light' in obj &&
-        isColorOptions(obj.light) &&
-        'dark' in obj &&
-        isColorOptions(obj.dark)
+        (record['light-hc'] === undefined || isColorOptions(record['light-hc'])) &&
+        (record['dark-hc'] === undefined || isColorOptions(record['dark-hc']))
     );
 };
 
@@ -244,7 +258,7 @@ export type UtilityColors = Record<UtilityColor, ThemizedColorOptions>;
 
 export type PrivateColorOptions = Partial<Record<AnyPrivateColorToken, ColorOptions>>;
 
-export type ThemizedPrivateColorOptions = Record<Theme, PrivateColorOptions>;
+export type ThemizedPrivateColorOptions = Themized<PrivateColorOptions>;
 
 export type PrivateColors = {
     [key: string]: ThemizedPrivateColorOptions;
