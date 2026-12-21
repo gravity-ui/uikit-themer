@@ -4,7 +4,14 @@ import {DEFAULT_THEME} from '../constants.js';
 import {createBorderRadiusCssVariable} from '../borders/utils.js';
 import type {AnyPrivateColorToken} from '../private-colors/types.js';
 import type {UtilityIllustrationColor} from '../libraries/illustrations/types.js';
-import type {ColorOptions, GenerateOptions, GravityTheme, UtilityColor} from '../types.js';
+import {
+    THEME_VARIANTS,
+    type ColorOptions,
+    type GenerateOptions,
+    type GravityTheme,
+    type ThemizedColorOptions,
+    type UtilityColor,
+} from '../types.js';
 import {
     TEXT_GROUP_PROPERTIES,
     TEXT_GROUPS,
@@ -58,6 +65,22 @@ const normalizeColorOptionsForExport = (options: ColorOptions): ColorOptions => 
     };
 };
 
+const buildThemizedColorExport = (color: ThemizedColorOptions): ThemizedValueWithReference => {
+    const entry: ThemizedValueWithReference = {
+        light: normalizeColorOptionsForExport(color.light),
+        dark: normalizeColorOptionsForExport(color.dark),
+    };
+
+    for (const themeVariant of ['light-hc', 'dark-hc'] as const) {
+        const variantValue = color[themeVariant];
+        if (variantValue) {
+            entry[themeVariant] = normalizeColorOptionsForExport(variantValue);
+        }
+    }
+
+    return entry;
+};
+
 const generateFullJSON = (
     theme: GravityTheme,
     libraries: GenerateOptions['libraries'],
@@ -106,8 +129,13 @@ const generateFullJSON = (
     }
 
     for (const [colorToken, themizedPrivateColors] of Object.entries(theme.privateColors)) {
-        for (const theme of ['light', 'dark'] as const) {
-            for (const [privateColorToken, value] of Object.entries(themizedPrivateColors[theme])) {
+        for (const themeVariant of THEME_VARIANTS) {
+            const palette = themizedPrivateColors[themeVariant];
+            if (!palette) {
+                continue;
+            }
+
+            for (const [privateColorToken, value] of Object.entries(palette)) {
                 const cssVariable = createPrivateColorCssVariable(
                     colorToken,
                     privateColorToken as AnyPrivateColorToken,
@@ -120,7 +148,7 @@ const generateFullJSON = (
                     };
                 }
 
-                (result[cssVariable] as ThemizedValueWithReference)[theme] = value;
+                (result[cssVariable] as ThemizedValueWithReference)[themeVariant] = value;
             }
         }
     }
@@ -135,10 +163,7 @@ const generateFullJSON = (
     for (const [colorToken, value] of Object.entries(utilityColors)) {
         const cssVariable = createUtilityColorCssVariable(colorToken as UtilityColor);
 
-        result[cssVariable] = {
-            light: normalizeColorOptionsForExport(value.light),
-            dark: normalizeColorOptionsForExport(value.dark),
-        };
+        result[cssVariable] = buildThemizedColorExport(value);
     }
 
     if (theme.libraries?.illustrations && libraries?.includes('illustrations')) {
@@ -153,10 +178,7 @@ const generateFullJSON = (
                 colorToken as UtilityIllustrationColor,
             );
 
-            result[cssVariable] = {
-                light: normalizeColorOptionsForExport(value.light),
-                dark: normalizeColorOptionsForExport(value.dark),
-            };
+            result[cssVariable] = buildThemizedColorExport(value);
         }
     }
 

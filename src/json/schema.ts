@@ -16,7 +16,7 @@ import {THEME_FONT_VARIABLE_PREFIX, THEME_PRIVATE_COLOR_VARIABLE_PREFIX} from '.
 
 /**
  * Kind of a JSON theme variable. It defines the shape of the variable entry:
- * - `color` - `{light, dark}` pair of `{value, ref?}`, `ref` points to another color variable
+ * - `color` - `{light, dark, 'light-hc'?, 'dark-hc'?}` of `{value, ref?}`, `ref` points to another color variable
  * - `font-family` - `{value}` with a CSS font-family
  * - `text-font-family` - `{value, ref?}`, `ref` points to a `--g-font-family-*` variable
  * - `value` - plain `{value}`
@@ -199,6 +199,8 @@ export function createJsonThemeSchema() {
                 properties: {
                     light: {$ref: '#/definitions/colorValue'},
                     dark: {$ref: '#/definitions/colorValue'},
+                    'light-hc': {$ref: '#/definitions/colorValue'},
+                    'dark-hc': {$ref: '#/definitions/colorValue'},
                 },
                 required: ['light', 'dark'],
                 additionalProperties: false,

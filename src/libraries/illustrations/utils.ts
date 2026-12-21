@@ -6,7 +6,7 @@ import {
     isInternalUtilityColorReference,
     parseInternalUtilityColorReference,
 } from '../../utils.js';
-import type {PrivateColors, Theme, UtilityColors} from '../../types.js';
+import type {PrivateColors, ThemeVariant, UtilityColors} from '../../types.js';
 import {
     UTILITY_ILLUSTRATIONS_COLORS,
     type IllustrationColors,
@@ -148,6 +148,10 @@ export const replaceReferencesInIllustrationColors = (
 
     for (const [colorToken, colorValues] of Object.entries(result)) {
         for (const [theme, colorValue] of Object.entries(colorValues)) {
+            if (!colorValue) {
+                continue;
+            }
+            const variant = theme as ThemeVariant;
             if (isInternalPrivateColorReference(colorValue.value)) {
                 let newValue = '';
                 let ref: string | undefined;
@@ -157,12 +161,11 @@ export const replaceReferencesInIllustrationColors = (
                 if (parseResult) {
                     const {mainColorToken, privateColorCode} = parseResult;
                     newValue =
-                        privateColors[mainColorToken]?.[theme as Theme][privateColorCode]?.value ||
-                        '';
+                        privateColors[mainColorToken]?.[variant]?.[privateColorCode]?.value || '';
                     ref = colorValue.value;
                 }
 
-                result[colorToken as UtilityIllustrationColor][theme as Theme] = {
+                result[colorToken as UtilityIllustrationColor][variant] = {
                     value: newValue,
                     ref,
                 };
@@ -173,7 +176,7 @@ export const replaceReferencesInIllustrationColors = (
                 const refUtilityColor = parseInternalUtilityColorReference(colorValue.value);
 
                 if (refUtilityColor) {
-                    newValue = utilityColors[refUtilityColor][theme as Theme].value;
+                    newValue = utilityColors[refUtilityColor]?.[variant]?.value || '';
 
                     if (
                         isInternalPrivateColorReference(newValue) ||
@@ -187,7 +190,7 @@ export const replaceReferencesInIllustrationColors = (
                     ref = colorValue.value;
                 }
 
-                result[colorToken as UtilityIllustrationColor][theme as Theme] = {
+                result[colorToken as UtilityIllustrationColor][variant] = {
                     value: newValue,
                     ref,
                 };

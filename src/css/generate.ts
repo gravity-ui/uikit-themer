@@ -2,7 +2,7 @@ import {isEqual} from 'lodash-es';
 import {DEFAULT_THEME} from '../constants.js';
 import type {AnyPrivateColorToken} from '../private-colors/types.js';
 import type {UtilityIllustrationColor} from '../libraries/illustrations/types.js';
-import type {GenerateOptions, GravityTheme, Theme, UtilityColor} from '../types.js';
+import type {GenerateOptions, GravityTheme, ThemeVariant, UtilityColor} from '../types.js';
 import {
     TEXT_GROUP_PROPERTIES,
     TEXT_VARIANT_PROPERTIES,
@@ -73,11 +73,16 @@ const isBackgroundColorChanged = (theme: GravityTheme) => {
 
 const createUtilityColorExport = (
     theme: GravityTheme,
-    themeVariant: Theme,
+    themeVariant: ThemeVariant,
     utilityColor: UtilityColor,
     forPreview?: boolean,
 ) => {
-    const {ref, value} = theme.utilityColors[utilityColor][themeVariant];
+    const colorOptions = theme.utilityColors[utilityColor][themeVariant];
+    if (!colorOptions) {
+        return '';
+    }
+
+    const {ref, value} = colorOptions;
     let resultValue = ref ? ref : value;
 
     if (isInternalPrivateColorReference(resultValue)) {
@@ -101,16 +106,16 @@ const createUtilityColorExport = (
 
 const createIllustrationColorExport = (
     theme: GravityTheme,
-    themeVariant: Theme,
+    themeVariant: ThemeVariant,
     illustrationColor: UtilityIllustrationColor,
     forPreview?: boolean,
 ) => {
-    const colorOptions = theme.libraries?.illustrations?.[illustrationColor];
+    const colorOptions = theme.libraries?.illustrations?.[illustrationColor]?.[themeVariant];
     if (!colorOptions) {
         return '';
     }
 
-    const {ref, value} = colorOptions[themeVariant];
+    const {ref, value} = colorOptions;
     let resultValue = ref ? ref : value;
 
     if (isInternalPrivateColorReference(resultValue)) {
@@ -158,42 +163,42 @@ export function generateCSS({
 }: GenerateOptions): string {
     const backgroundColorChanged = isBackgroundColorChanged(theme);
 
-    const prepareThemeVariables = (themeVariant: Theme) => {
+    const prepareThemeVariables = (themeVariant: ThemeVariant) => {
         let cssVariables = '';
 
         Object.entries(theme.baseColors).forEach(([token, colorOptions]) => {
             // Dont export colors that are equals to default
             // Private colors recalculate when background color changes
+            const defaultBaseValue = DEFAULT_THEME.baseColors[token]?.[themeVariant]?.value;
             const valueEqualsToDefault =
-                DEFAULT_THEME.baseColors[token]?.[themeVariant].value ===
-                    colorOptions[themeVariant].value && !backgroundColorChanged;
+                defaultBaseValue !== undefined &&
+                defaultBaseValue === colorOptions[themeVariant]?.value &&
+                !backgroundColorChanged;
 
             if (valueEqualsToDefault && ignoreDefaultValues) {
                 return;
             }
 
-            if (theme.privateColors[token]?.[themeVariant]) {
-                Object.entries(theme.privateColors[token][themeVariant]).forEach(
-                    ([privateColorToken, color]) => {
-                        const valueInDefaultTheme =
-                            DEFAULT_THEME.privateColors?.[token]?.[themeVariant]?.[
-                                privateColorToken as AnyPrivateColorToken
-                            ]?.value;
+            const variantPrivateColors = theme.privateColors[token]?.[themeVariant];
+            if (variantPrivateColors) {
+                Object.entries(variantPrivateColors).forEach(([privateColorToken, color]) => {
+                    const valueInDefaultTheme =
+                        DEFAULT_THEME.privateColors?.[token]?.[themeVariant]?.[
+                            privateColorToken as AnyPrivateColorToken
+                        ]?.value;
 
-                        const colorEqualsToDefault =
-                            valueInDefaultTheme === color.value &&
-                            valueInDefaultTheme !== undefined;
+                    const colorEqualsToDefault =
+                        valueInDefaultTheme === color.value && valueInDefaultTheme !== undefined;
 
-                        if (ignoreDefaultValues && colorEqualsToDefault) {
-                            return;
-                        }
+                    if (ignoreDefaultValues && colorEqualsToDefault) {
+                        return;
+                    }
 
-                        cssVariables += `${createPrivateColorCssVariable(
-                            token,
-                            privateColorToken as AnyPrivateColorToken,
-                        )}: ${color.value}${forPreview ? ' !important' : ''};\n`;
-                    },
-                );
+                    cssVariables += `${createPrivateColorCssVariable(
+                        token,
+                        privateColorToken as AnyPrivateColorToken,
+                    )}: ${color.value}${forPreview ? ' !important' : ''};\n`;
+                });
                 cssVariables += '\n';
             }
         });
@@ -202,14 +207,18 @@ export function generateCSS({
 
         Object.keys(theme.utilityColors).forEach((_utilityColor) => {
             const utilityColor = _utilityColor as UtilityColor;
+            const colorOptions = theme.utilityColors[utilityColor][themeVariant];
+            if (!colorOptions) {
+                return;
+            }
 
+            const defaultColorOptions = DEFAULT_THEME.utilityColors[utilityColor][themeVariant];
             // Dont export colors that are equals to default
             const valueEqualsToDefault =
-                DEFAULT_THEME.utilityColors[utilityColor][themeVariant].value ===
-                    theme.utilityColors[utilityColor][themeVariant].value ||
-                (DEFAULT_THEME.utilityColors[utilityColor][themeVariant].ref &&
-                    DEFAULT_THEME.utilityColors[utilityColor][themeVariant].ref ===
-                        theme.utilityColors[utilityColor][themeVariant].ref);
+                defaultColorOptions !== undefined &&
+                (defaultColorOptions.value === colorOptions.value ||
+                    (Boolean(defaultColorOptions.ref) &&
+                        defaultColorOptions.ref === colorOptions.ref));
 
             if (valueEqualsToDefault && ignoreDefaultValues) {
                 return;
@@ -223,17 +232,19 @@ export function generateCSS({
 
             Object.keys(theme.libraries.illustrations).forEach((_illustrationColor) => {
                 const illustrationColor = _illustrationColor as UtilityIllustrationColor;
+                const colorOptions =
+                    theme.libraries?.illustrations?.[illustrationColor]?.[themeVariant];
+                if (!colorOptions) {
+                    return;
+                }
 
+                const defaultColorOptions =
+                    DEFAULT_THEME.libraries?.illustrations?.[illustrationColor]?.[themeVariant];
                 const valueEqualsToDefault =
-                    DEFAULT_THEME.libraries?.illustrations?.[illustrationColor]?.[themeVariant]
-                        .value ===
-                        theme.libraries?.illustrations?.[illustrationColor]?.[themeVariant].value ||
-                    (DEFAULT_THEME.libraries?.illustrations?.[illustrationColor]?.[themeVariant]
-                        .ref &&
-                        DEFAULT_THEME.libraries?.illustrations?.[illustrationColor]?.[themeVariant]
-                            .ref ===
-                            theme.libraries?.illustrations?.[illustrationColor]?.[themeVariant]
-                                .ref);
+                    defaultColorOptions !== undefined &&
+                    (defaultColorOptions.value === colorOptions.value ||
+                        (Boolean(defaultColorOptions.ref) &&
+                            defaultColorOptions.ref === colorOptions.ref));
 
                 if (valueEqualsToDefault && ignoreDefaultValues) {
                     return;
@@ -353,10 +364,22 @@ export function generateCSS({
         common: prepareCommonVariables(),
         light: prepareThemeVariables('light'),
         dark: prepareThemeVariables('dark'),
+        'light-hc': prepareThemeVariables('light-hc'),
+        'dark-hc': prepareThemeVariables('dark-hc'),
     };
 
-    return CSS_TEMPLATE.replace(COMMON_VARIABLES_TEMPLATE_NAME, addIndentation(themeParams.common))
+    let css = CSS_TEMPLATE.replace(
+        COMMON_VARIABLES_TEMPLATE_NAME,
+        addIndentation(themeParams.common),
+    )
         .replace(LIGHT_THEME_VARIABLES_TEMPLATE_NAME, addIndentation(themeParams.light))
-        .replace(DARK_THEME_VARIABLES_TEMPLATE_NAME, addIndentation(themeParams.dark))
-        .replace(/\n{3,}/g, '\n\n');
+        .replace(DARK_THEME_VARIABLES_TEMPLATE_NAME, addIndentation(themeParams.dark));
+
+    for (const hcVariant of ['light-hc', 'dark-hc'] as const) {
+        if (themeParams[hcVariant]) {
+            css += `\n\n.g-root_theme_${hcVariant} {\n${addIndentation(themeParams[hcVariant])}\n}`;
+        }
+    }
+
+    return css.replace(/\n{3,}/g, '\n\n');
 }

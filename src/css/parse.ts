@@ -1,6 +1,6 @@
 import {cloneDeep} from 'lodash-es';
 import {DEFAULT_THEME} from '../constants.js';
-import type {GravityTheme, Theme} from '../types.js';
+import {THEME_VARIANTS, type GravityTheme, type ThemeVariant} from '../types.js';
 import {
     isIllustrationColorCssVariable,
     getIllustrationColorTypeFromCssVariable,
@@ -27,14 +27,16 @@ import {
 import {getSizeFromCssBorderSizeVariable, isBorderRadiusCssVariable} from '../borders/utils.js';
 
 function parseThemeTokens(cssString: string) {
-    const tokens: Record<Theme | 'root', Record<string, string>> = {
+    const tokens: Record<ThemeVariant | 'root', Record<string, string>> = {
         root: {},
         light: {},
         dark: {},
+        'light-hc': {},
+        'dark-hc': {},
     };
 
-    // Single regex for .g-root, .g-root_theme_light and .g-root_theme_dark
-    const regex = /\.g-root(?:_theme_(light|dark))?\s*{([^}]*)}/g;
+    // Single regex for .g-root, .g-root_theme_light, .g-root_theme_dark, .g-root_theme_light-hc and .g-root_theme_dark-hc
+    const regex = /\.g-root(?:_theme_(light-hc|dark-hc|light|dark))?\s*{([^}]*)}/g;
 
     let match;
     while ((match = regex.exec(cssString)) !== null) {
@@ -54,7 +56,7 @@ function parseThemeTokens(cssString: string) {
             if (!propName || !propValue) {
                 continue;
             }
-            tokens[tokenType as Theme | 'root'][propName] = propValue.trim();
+            tokens[tokenType as ThemeVariant | 'root'][propName] = propValue.trim();
         }
     }
 
@@ -63,7 +65,7 @@ function parseThemeTokens(cssString: string) {
 
 const applyPrivateColorVariable = (
     theme: GravityTheme,
-    themeType: Theme,
+    themeType: ThemeVariant,
     cssVariable: string,
     value: string,
 ) => {
@@ -88,7 +90,11 @@ const applyPrivateColorVariable = (
             };
         }
 
-        theme.privateColors[mainColorToken][themeType][privateColorToken] = {
+        if (!theme.privateColors[mainColorToken][themeType]) {
+            theme.privateColors[mainColorToken][themeType] = {};
+        }
+
+        theme.privateColors[mainColorToken][themeType]![privateColorToken] = {
             value,
         };
     } catch (error) {
@@ -99,7 +105,7 @@ const applyPrivateColorVariable = (
 
 const applyUtilityColorVariable = (
     theme: GravityTheme,
-    themeType: Theme,
+    themeType: ThemeVariant,
     cssVariable: string,
     value: string,
 ) => {
@@ -128,7 +134,7 @@ const applyUtilityColorVariable = (
 
 const applyIllustrationColorVariable = (
     theme: GravityTheme,
-    themeType: Theme,
+    themeType: ThemeVariant,
     cssVariable: string,
     value: string,
 ) => {
@@ -254,7 +260,7 @@ export function parseCSS(cssString: string): GravityTheme {
     }
 
     // Process variables for specific themes
-    for (const themeType of ['light', 'dark'] as const) {
+    for (const themeType of THEME_VARIANTS) {
         for (const token of Object.entries(themeTokens[themeType]) as [string, string][]) {
             const [variable, value] = token;
 

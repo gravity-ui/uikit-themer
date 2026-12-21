@@ -1,4 +1,4 @@
-import type {Theme} from '../types.js';
+import type {Themized} from '../types.js';
 
 export type ValueWithReference = {
     /* Pure color value without reference to other variable */
@@ -7,7 +7,7 @@ export type ValueWithReference = {
     ref?: string;
 };
 
-export type ThemizedValueWithReference = Record<Theme, ValueWithReference>;
+export type ThemizedValueWithReference = Themized<ValueWithReference>;
 
 /**
  * Checks if an object is a valid ValueWithReference.
@@ -24,13 +24,21 @@ export const isValueWithReference = (obj: unknown): obj is ValueWithReference =>
  * @returns True if the object is a valid ThemizedValueWithReference
  */
 export const isThemizedValueWithReference = (obj: unknown): obj is ThemizedValueWithReference => {
+    if (
+        typeof obj !== 'object' ||
+        obj === null ||
+        !('light' in obj) ||
+        !isValueWithReference(obj.light) ||
+        !('dark' in obj) ||
+        !isValueWithReference(obj.dark)
+    ) {
+        return false;
+    }
+
+    const record = obj as Record<string, unknown>;
     return (
-        typeof obj === 'object' &&
-        obj !== null &&
-        'light' in obj &&
-        isValueWithReference(obj.light) &&
-        'dark' in obj &&
-        isValueWithReference(obj.dark)
+        (record['light-hc'] === undefined || isValueWithReference(record['light-hc'])) &&
+        (record['dark-hc'] === undefined || isValueWithReference(record['dark-hc']))
     );
 };
 

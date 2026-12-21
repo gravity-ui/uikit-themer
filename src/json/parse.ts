@@ -1,6 +1,6 @@
 import {cloneDeep} from 'lodash-es';
 import {DEFAULT_THEME} from '../constants.js';
-import {type GravityTheme} from '../types.js';
+import {THEME_VARIANTS, type GravityTheme, type ThemizedColorOptions} from '../types.js';
 import {
     isIllustrationColorCssVariable,
     getIllustrationColorTypeFromCssVariable,
@@ -58,11 +58,45 @@ const applyPrivateColorVariable = (
             };
         }
 
-        theme.privateColors[mainColorToken].light[privateColorToken] = parameters.light;
-        theme.privateColors[mainColorToken].dark[privateColorToken] = parameters.dark;
+        for (const themeType of THEME_VARIANTS) {
+            const themeParameter = parameters[themeType];
+            if (!themeParameter) {
+                continue;
+            }
+
+            theme.privateColors[mainColorToken][themeType] ??= {};
+            theme.privateColors[mainColorToken][themeType]![privateColorToken] = themeParameter;
+        }
     } catch (error) {
         console.error(error);
         return;
+    }
+};
+
+const resolveJsonColorOption = ({value, ref}: ValueWithReference) => {
+    let resolvedRef = ref;
+
+    if (resolvedRef) {
+        const internalColorReference = createInternalColorReference(resolvedRef);
+        if (internalColorReference) {
+            resolvedRef = internalColorReference;
+        }
+    }
+
+    return {value, ref: resolvedRef};
+};
+
+const applyThemizedJsonColor = (
+    target: ThemizedColorOptions,
+    parameters: ThemizedValueWithReference,
+) => {
+    for (const themeType of THEME_VARIANTS) {
+        const themeParameter = parameters[themeType];
+        if (!themeParameter) {
+            continue;
+        }
+
+        target[themeType] = resolveJsonColorOption(themeParameter);
     }
 };
 
@@ -78,19 +112,7 @@ const applyUtilityColorVariable = (
         return;
     }
 
-    for (const themeType of ['light', 'dark'] as const) {
-        const value = parameters[themeType].value;
-        let ref: string | undefined = parameters[themeType].ref;
-
-        if (ref) {
-            const internalColorReference = createInternalColorReference(ref);
-            if (internalColorReference) {
-                ref = internalColorReference;
-            }
-        }
-
-        theme.utilityColors[utilityColorType][themeType] = {value, ref};
-    }
+    applyThemizedJsonColor(theme.utilityColors[utilityColorType], parameters);
 };
 
 const applyIllustrationColorVariable = (
@@ -109,19 +131,7 @@ const applyIllustrationColorVariable = (
         return;
     }
 
-    for (const themeType of ['light', 'dark'] as const) {
-        const value = parameters[themeType].value;
-        let ref: string | undefined = parameters[themeType].ref;
-
-        if (ref) {
-            const internalColorReference = createInternalColorReference(ref);
-            if (internalColorReference) {
-                ref = internalColorReference;
-            }
-        }
-
-        theme.libraries.illustrations[illustrationColorType][themeType] = {value, ref};
-    }
+    applyThemizedJsonColor(theme.libraries.illustrations[illustrationColorType], parameters);
 };
 
 const applyFontVariable = (
